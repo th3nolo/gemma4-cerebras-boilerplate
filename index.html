@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gemma 4 · Cerebras Access Probe</title>
+<meta name="description" content="Prove your Cerebras API key works and whether gemma-4-31b is live on your account. Runs entirely in your browser, no server." />
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#13161c; --panel-2:#171b22; --border:#252b35; --border-2:#2e3440;
+    --text:#e7eaf0; --muted:#8b94a4; --faint:#5b6472;
+    --accent:#ff6a2b;            /* Cerebras orange */
+    --accent-2:#14b8a6;          /* Gemma teal */
+    --ok:#34d399; --warn:#fbbf24; --bad:#f87171; --pending:#64748b;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(255,106,43,.10), transparent 60%),
+      radial-gradient(1000px 500px at -10% 10%, rgba(20,184,166,.08), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:var(--sans); line-height:1.5;
+    -webkit-font-smoothing:antialiased; min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+  a{color:var(--accent-2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  h1,h2,h3{margin:0;font-weight:680;letter-spacing:-.02em}
+  .muted{color:var(--muted)}
+  .faint{color:var(--faint)}
+  code,kbd{font-family:var(--mono)}
+  /* Header */
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{
+    width:46px;height:46px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),#ff9a3c);
+    display:grid;place-items:center;font-weight:800;color:#1a0e06;font-size:20px;
+    box-shadow:0 6px 24px rgba(255,106,43,.35), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .brand h1{font-size:21px}
+  .brand .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .top-links{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+  .top-links a{
+    padding:6px 11px;border:1px solid var(--border);border-radius:999px;color:var(--muted);
+    background:var(--panel)
+  }
+  .top-links a:hover{border-color:var(--border-2);color:var(--text);text-decoration:none}
+  /* Cards */
+  .card{
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--border);border-radius:var(--r);padding:18px 18px;margin-bottom:18px;
+    box-shadow:0 1px 0 rgba(255,255,255,.02) inset;
+  }
+  .card h2{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .card h2 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .card .hint{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  .grid{display:grid;gap:14px}
+  @media(min-width:760px){.grid.cols-2{grid-template-columns:1fr 1fr}}
+  /* Key input */
+  .keyrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .field{
+    flex:1 1 320px;display:flex;align-items:center;gap:8px;background:#0c0f14;
+    border:1px solid var(--border);border-radius:10px;padding:0 10px;min-height:44px;
+  }
+  .field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,106,43,.14)}
+  .field input{
+    flex:1;background:transparent;border:0;outline:0;color:var(--text);font-family:var(--mono);
+    font-size:13.5px;letter-spacing:.3px;min-width:0;
+  }
+  .field button.eye{background:transparent;border:0;color:var(--muted);cursor:pointer;font-size:12px;padding:4px 6px;border-radius:6px}
+  .field button.eye:hover{color:var(--text);background:#161a21}
+  .keysrc{font-size:12px;color:var(--muted);margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .src-pill{font-family:var(--mono);font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border-2);color:var(--text);background:#0c0f14}
+  .opts{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
+  .opts label{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+  .opts input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+  /* Buttons */
+  .btn{
+    appearance:none;border:1px solid var(--border-2);background:#11151b;color:var(--text);
+    font:inherit;font-size:13.5px;font-weight:560;padding:10px 16px;border-radius:10px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:.12s;
+  }
+  .btn:hover{border-color:#3a4250;background:#161b22}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.primary{
+    border:0;color:#180c04;font-weight:680;
+    background:linear-gradient(135deg,var(--accent),#ff8a3a);
+    box-shadow:0 6px 20px rgba(255,106,43,.30);
+  }
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.ghost{background:transparent}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#180c04;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+  .btn.ghost .spinner,.btn:not(.primary) .spinner{border:2px solid rgba(255,255,255,.18);border-top-color:var(--text)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* Checklist */
+  .steps{display:flex;flex-direction:column;gap:0}
+  .step{display:flex;gap:13px;padding:13px 4px;border-top:1px solid var(--border)}
+  .step:first-child{border-top:0}
+  .step .ic{
+    width:26px;height:26px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+    font-size:14px;font-weight:800;background:#0c0f14;border:1px solid var(--border-2);color:var(--pending);
+  }
+  .step.ok .ic{color:var(--ok);border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.08)}
+  .step.bad .ic{color:var(--bad);border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.08)}
+  .step.warn .ic{color:var(--warn);border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08)}
+  .step.run .ic{color:var(--accent);border-color:rgba(255,106,43,.6)}
+  .step .body{flex:1;min-width:0}
+  .step .t{font-size:14px;font-weight:600}
+  .step .d{font-size:12.5px;color:var(--muted);margin-top:2px;word-break:break-word}
+  .step .d code{color:var(--text);background:#0c0f14;padding:1px 5px;border-radius:5px;font-size:12px}
+  /* Verdict banner */
+  .verdict{display:none;border-radius:12px;padding:14px 16px;margin-top:4px;font-size:14px;border:1px solid}
+  .verdict.show{display:block}
+  .verdict b{font-weight:700}
+  .verdict.good{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.4);color:#bff3df}
+  .verdict.partial{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.4);color:#f7e3ad}
+  .verdict.bad{background:rgba(248,113,113,.07);border-color:rgba(248,113,113,.4);color:#f6c9c9}
+  /* Metrics */
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
+  .metric{background:#0c0f14;border:1px solid var(--border);border-radius:10px;padding:11px 13px}
+  .metric .v{font-family:var(--mono);font-size:19px;font-weight:600;letter-spacing:-.02em}
+  .metric .v.big{font-size:26px;color:var(--accent)}
+  .metric .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-top:3px}
+  /* Output */
+  .out{
+    margin-top:14px;background:#0a0d11;border:1px solid var(--border);border-radius:10px;
+    padding:13px 14px;font-size:13.5px;white-space:pre-wrap;word-break:break-word;min-height:46px;
+    max-height:280px;overflow:auto;
+  }
+  .out:empty::before{content:"Model output appears here.";color:var(--faint)}
+  .out .reason{color:var(--muted);font-style:italic}
+  .out .cursor{display:inline-block;width:7px;height:15px;background:var(--accent);vertical-align:-2px;animation:blink 1s steps(2) infinite;margin-left:1px}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+  details.raw{margin-top:12px}
+  details.raw summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+  details.raw pre{background:#0a0d11;border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;font-size:12px;color:#cdd3de;max-height:320px}
+  .selrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  select,.field-sel{
+    background:#0c0f14;border:1px solid var(--border);color:var(--text);border-radius:9px;
+    padding:9px 11px;font:inherit;font-size:13px;font-family:var(--mono)
+  }
+  /* Examples */
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .tab{padding:7px 13px;border-radius:9px;border:1px solid var(--border);background:#0e1217;color:var(--muted);cursor:pointer;font-size:13px}
+  .tab.active{color:var(--text);border-color:var(--accent);background:rgba(255,106,43,.08)}
+  .ex{border:1px solid var(--border);border-radius:11px;margin-bottom:12px;overflow:hidden;background:#0b0e12}
+  .ex .head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;background:#101419;border-bottom:1px solid var(--border)}
+  .ex .head .name{font-size:13.5px;font-weight:600}
+  .ex .head .lang{font-size:11px;color:var(--accent-2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+  .ex .install{font-family:var(--mono);font-size:12px;color:var(--muted);padding:9px 13px;border-bottom:1px dashed var(--border);display:flex;gap:8px;align-items:center}
+  .ex .install .pfx{color:var(--accent)}
+  .ex pre{margin:0;padding:13px;overflow:auto;font-size:12.5px;line-height:1.55;font-family:var(--mono);color:#d7dde7;max-height:420px}
+  .copy{background:#1a1f27;border:1px solid var(--border-2);color:var(--muted);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer}
+  .copy:hover{color:var(--text);border-color:#414a59}
+  .copy.done{color:var(--ok);border-color:rgba(52,211,153,.5)}
+  /* Note blocks */
+  .note{font-size:12.5px;color:var(--muted);background:#0c0f14;border:1px solid var(--border);border-left:3px solid var(--accent-2);border-radius:8px;padding:11px 13px;margin-top:6px}
+  .note b{color:var(--text)}
+  .kbd{font-family:var(--mono);background:#0c0f14;border:1px solid var(--border-2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:12px}
+  footer{margin-top:30px;font-size:12px;color:var(--faint);text-align:center;line-height:1.7}
+  .sep{height:1px;background:var(--border);margin:6px 0 0}
+  .badge{font-size:11px;font-family:var(--mono);padding:2px 8px;border-radius:999px;border:1px solid var(--border-2);color:var(--muted)}
+  .badge.preview{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)}
+  .badge.live{color:var(--ok);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.06)}
+</style>
+</head>
+<body>
+<!-- Optional: drop a config.js next to this file that sets window.CEREBRAS_API_KEY = "csk-..."
+     It is .gitignored, so the key stays out of this HTML and out of git. 404 here is harmless. -->
+<script src="config.js" onerror="void 0"></script>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">G4</div>
+      <div>
+        <h1>Gemma&nbsp;4 · Cerebras Access Probe</h1>
+        <div class="sub">Check your key, and whether <code>gemma-4-31b</code> is live on your account — 100% in-browser, no server.</div>
+      </div>
+    </div>
+    <div class="top-links">
+      <a href="https://inference-docs.cerebras.ai/models/gemma-4-31b" target="_blank" rel="noopener">gemma-4-31b docs ↗</a>
+      <a href="https://cloud.cerebras.ai" target="_blank" rel="noopener">Get an API key ↗</a>
+      <a href="https://inference-docs.cerebras.ai/quickstart" target="_blank" rel="noopener">Quickstart ↗</a>
+    </div>
+  </header>
+
+  <!-- ===================== KEY ===================== -->
+  <section class="card">
+    <h2><span class="dot"></span>1 · Your Cerebras API key</h2>
+    <div class="hint">The key is sent only to <code>https://api.cerebras.ai</code> over HTTPS. It is never written into this file. Pick where it lives below.</div>
+    <div class="keyrow">
+      <div class="field">
+        <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="csk-…  (paste here, or inject via config.js / ?key= )" />
+        <button class="eye" id="eye" title="Show / hide">show</button>
+      </div>
+      <button class="btn" id="clearKey" title="Forget the key from this browser">Forget</button>
+    </div>
+    <div class="keysrc">key source: <span class="src-pill" id="keySrc">none</span><span class="faint" id="keyLen"></span></div>
+    <div class="opts">
+      <label><input type="checkbox" id="remember" /> Remember on this device <span class="faint">(localStorage — survives reload)</span></label>
+      <label><input type="checkbox" id="autorun" /> Auto-run probe when a key is present</label>
+    </div>
+    <div class="note" style="margin-top:14px">
+      <b>Don't want the key in the page at all?</b> Three ways, in priority order:
+      <br>① <code>config.js</code> beside this file: <code>window.CEREBRAS_API_KEY="csk-…"</code> (gitignored — acts like an env var for a static file).
+      &nbsp;② URL: <code>index.html?key=csk-…</code> &nbsp;③ paste above with “Remember” off (kept in memory only).
+      <br><span class="faint">A browser cannot read <code>process.env</code>. For real <code>CEREBRAS_API_KEY</code> env-var use, see the server-side examples in section&nbsp;4.</span>
+    </div>
+  </section>
+
+  <!-- ===================== PROBE ===================== -->
+  <section class="card">
+    <h2><span class="dot"></span>2 · Probe access</h2>
+    <div class="hint">One click runs three checks: key valid → is <code>gemma-4-31b</code> on your account → live inference + real speed.</div>
+
+    <div class="btnrow">
+      <button class="btn primary" id="run">▶ Run full probe</button>
+      <button class="btn" id="runKey">Validate key only</button>
+      <button class="btn" id="runGemma">Test gemma-4-31b only</button>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+
+    <div class="steps" id="steps" style="margin-top:8px">
+      <div class="step" data-step="key">
+        <div class="ic">1</div>
+        <div class="body"><div class="t">Is the API key valid?</div><div class="d">GET <code>/v1/models</code> — 0 tokens spent. 200 = good, 401 = wrong key.</div></div>
+      </div>
+      <div class="step" data-step="gemma">
+        <div class="ic">2</div>
+        <div class="body"><div class="t">Do you have <code>gemma-4-31b</code>?</div><div class="d">Checks your model list, then the live <code>chat/completions</code> response.</div></div>
+      </div>
+      <div class="step" data-step="infer">
+        <div class="ic">3</div>
+        <div class="body"><div class="t">Live inference + speed</div><div class="d">Runs a real completion on the best model you can reach.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== RUN / OUTPUT ===================== -->
+  <section class="card">
+    <h2><span class="dot"></span>3 · Run a prompt</h2>
+    <div class="hint">Targets <code>gemma-4-31b</code> if you have it, otherwise the fastest model on your account. Reasoning models return text in <code>reasoning</code> until they answer — both are shown.</div>
+    <div class="selrow">
+      <select id="model" class="field-sel" title="Model"><option value="gemma-4-31b">gemma-4-31b (target)</option></select>
+      <label class="opts" style="margin:0"><input type="checkbox" id="stream" checked /> stream tokens live</label>
+      <button class="btn" id="send">Send</button>
+    </div>
+    <div class="selrow" style="margin-top:10px">
+      <input id="prompt" class="field-sel" style="flex:1;min-width:240px;font-family:var(--sans)" value="In one sentence, why is fast inference a big deal?" />
+    </div>
+
+    <div class="metrics" id="metrics" style="display:none">
+      <div class="metric"><div class="v big" id="m_tps">—</div><div class="l">tokens / sec (server)</div></div>
+      <div class="metric"><div class="v" id="m_rt">—</div><div class="l">round-trip</div></div>
+      <div class="metric"><div class="v" id="m_ttft">—</div><div class="l">first token</div></div>
+      <div class="metric"><div class="v" id="m_tok">—</div><div class="l">completion tokens</div></div>
+      <div class="metric"><div class="v" id="m_status">—</div><div class="l">http status</div></div>
+    </div>
+
+    <div class="out" id="out"></div>
+    <details class="raw"><summary>raw response JSON</summary><pre id="raw">—</pre></details>
+  </section>
+
+  <!-- ===================== EXAMPLES ===================== -->
+  <section class="card">
+    <h2><span class="dot"></span>4 · Drop-in config for every framework</h2>
+    <div class="hint">Same endpoint, same key (<code>CEREBRAS_API_KEY</code>), same model id (<code>gemma-4-31b</code>). Only the base URL changes from OpenAI's. Pick your stack.</div>
+    <div class="tabs" id="exTabs"></div>
+    <div id="exList"></div>
+    <div class="note">
+      Heads up: <code>gemma-4-31b</code> is in <span class="badge preview">preview / coming soon</span>. Until it’s on your account a call returns
+      <code>404 model_not_found</code>. Swap in <code>gpt-oss-120b</code> (production) or <code>zai-glm-4.7</code> to run the same code today — only the model string changes.
+    </div>
+  </section>
+
+  <footer>
+    Built for the Gemma 4 hackathon · base URL <code>https://api.cerebras.ai/v1</code> · OpenAI-compatible · CORS open (verified) so this static file calls the API directly.<br>
+    As of 2026-06-28 <code>gemma-4-31b</code> is preview/“coming soon”; this probe tells you the moment your account gets it.<br>
+    Security note: a key pasted into any browser page is visible to that page. Use a short-lived key for testing; use the server-side examples for anything real.
+  </footer>
+</div>
+
+<script>
+const API_BASE = "https://api.cerebras.ai/v1";
+const TARGET = "gemma-4-31b";
+const FALLBACKS = ["gpt-oss-120b","zai-glm-4.7","llama3.1-8b","qwen-3-32b","llama-3.3-70b"];
+const $ = s => document.querySelector(s);
+
+/* ---------- key handling ---------- */
+function urlKey(){
+  try{
+    const u = new URL(location.href);
+    return u.searchParams.get("key") || new URLSearchParams((location.hash||"").replace(/^#/,"")).get("key");
+  }catch(e){ return null; }
+}
+function detectKey(){
+  const fromUrl = urlKey();
+  if(fromUrl) return {key:fromUrl, src:"?key= URL param"};
+  if(typeof window.CEREBRAS_API_KEY === "string" && window.CEREBRAS_API_KEY.trim()) return {key:window.CEREBRAS_API_KEY.trim(), src:"config.js (window var)"};
+  const ls = localStorage.getItem("cerebras_api_key");
+  if(ls) return {key:ls, src:"localStorage"};
+  const ss = sessionStorage.getItem("cerebras_api_key");
+  if(ss) return {key:ss, src:"sessionStorage"};
+  return {key:"", src:"none"};
+}
+function setKeySrcLabel(src,key){
+  $("#keySrc").textContent = src;
+  $("#keyLen").textContent = key ? `· ${key.length} chars · ${key.slice(0,4)}…${key.slice(-3)}` : "";
+}
+(function initKey(){
+  const d = detectKey();
+  if(d.key){ $("#key").value = d.key; }
+  setKeySrcLabel(d.src, d.key);
+  $("#remember").checked = !!localStorage.getItem("cerebras_api_key");
+})();
+function currentKey(){ return $("#key").value.trim(); }
+$("#key").addEventListener("input", ()=>{
+  const k = currentKey();
+  setKeySrcLabel(k ? "typed" : "none", k);
+  if($("#remember").checked && k) localStorage.setItem("cerebras_api_key", k);
+});
+$("#remember").addEventListener("change", e=>{
+  const k = currentKey();
+  if(e.target.checked && k){ localStorage.setItem("cerebras_api_key", k); sessionStorage.removeItem("cerebras_api_key"); }
+  else { localStorage.removeItem("cerebras_api_key"); if(k) sessionStorage.setItem("cerebras_api_key", k); }
+});
+$("#eye").addEventListener("click", ()=>{
+  const i = $("#key"); const show = i.type==="password";
+  i.type = show?"text":"password"; $("#eye").textContent = show?"hide":"show";
+});
+$("#clearKey").addEventListener("click", ()=>{
+  localStorage.removeItem("cerebras_api_key"); sessionStorage.removeItem("cerebras_api_key");
+  $("#key").value=""; $("#remember").checked=false; setKeySrcLabel("none","");
+});
+
+/* ---------- ui helpers ---------- */
+function stepEl(name){ return document.querySelector(`.step[data-step="${name}"]`); }
+function setStep(name, state, detail){
+  const el = stepEl(name); if(!el) return;
+  el.classList.remove("ok","bad","warn","run");
+  if(state) el.classList.add(state);
+  const ic = el.querySelector(".ic");
+  ic.textContent = state==="ok"?"✓":state==="bad"?"✕":state==="warn"?"!":state==="run"?"…":({key:"1",gemma:"2",infer:"3"})[name];
+  if(detail!==undefined) el.querySelector(".d").innerHTML = detail;
+}
+function verdict(kind, html){
+  const v = $("#verdict"); v.className = "verdict show "+kind; v.innerHTML = html;
+}
+function setBusy(b){ ["run","runKey","runGemma","send"].forEach(id=>$("#"+id).disabled=b);
+  $("#run").innerHTML = b ? '<span class="spinner"></span> probing…' : '▶ Run full probe';
+}
+function decodeErr(status, body){
+  if(status===0) return "Network error — offline, or the request was blocked. (Cerebras CORS is open, so a valid network reaches it.)";
+  const code = body && (body.code || (body.error&&body.error.code));
+  const msg  = body && (body.message || (body.error&&body.error.message) || body.detail);
+  if(status===401) return `Invalid key — <code>${code||"wrong_api_key"}</code>. ${msg||""}`;
+  if(status===403) return `Not authenticated — no key was sent. ${msg||""}`;
+  if(status===404) return `Model not on your account yet — <code>${code||"model_not_found"}</code>. ${msg||""}`;
+  if(status===429) return `Rate limited (429). Free tier = 5 req/min. ${msg||""}`;
+  return `HTTP ${status}. ${msg||""}`;
+}
+
+/* ---------- api calls ---------- */
+async function listModels(key){
+  const t0 = performance.now();
+  let res, body=null, status=0;
+  try{
+    res = await fetch(API_BASE+"/models", {headers:{Authorization:"Bearer "+key}});
+    status = res.status;
+    body = await res.json().catch(()=>null);
+  }catch(e){ return {ok:false, status:0, ids:[], rt:performance.now()-t0, err:String(e)}; }
+  const ids = (body && body.data || []).map(m=>m.id).filter(Boolean);
+  return {ok:res.ok, status, ids, body, rt:performance.now()-t0};
+}
+async function chatOnce(key, model, prompt, max_tokens){
+  const t0 = performance.now();
+  let res, body=null, status=0;
+  try{
+    res = await fetch(API_BASE+"/chat/completions", {
+      method:"POST",
+      headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body: JSON.stringify({model, messages:[{role:"user",content:prompt}], max_tokens})
+    });
+    status = res.status;
+    body = await res.json().catch(()=>null);
+  }catch(e){ return {ok:false, status:0, body:null, rt:performance.now()-t0, err:String(e)}; }
+  return {ok:res.ok, status, body, rt:performance.now()-t0};
+}
+
+/* ---------- streaming ---------- */
+async function chatStream(key, model, prompt, max_tokens, onTok, onReason){
+  const t0 = performance.now(); let ttft=null, usage=null, time_info=null, status=0;
+  const res = await fetch(API_BASE+"/chat/completions", {
+    method:"POST",
+    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+    body: JSON.stringify({model, messages:[{role:"user",content:prompt}], max_tokens, stream:true, stream_options:{include_usage:true}})
+  });
+  status = res.status;
+  if(!res.ok){ const body = await res.json().catch(()=>null); return {ok:false,status,body,rt:performance.now()-t0}; }
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf="";
+  while(true){
+    const {value, done} = await reader.read(); if(done) break;
+    buf += dec.decode(value,{stream:true});
+    let i;
+    while((i = buf.indexOf("\n")) >= 0){
+      const line = buf.slice(0,i).trim(); buf = buf.slice(i+1);
+      if(!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if(data==="[DONE]") continue;
+      let j; try{ j = JSON.parse(data); }catch(e){ continue; }
+      const d = j.choices && j.choices[0] && j.choices[0].delta;
+      if(d){
+        if(d.content){ if(ttft===null) ttft=performance.now()-t0; onTok(d.content); }
+        if(d.reasoning){ if(ttft===null) ttft=performance.now()-t0; onReason(d.reasoning); }
+      }
+      if(j.usage) usage = j.usage;
+      if(j.time_info) time_info = j.time_info;
+    }
+  }
+  return {ok:true, status, rt:performance.now()-t0, ttft, usage, time_info};
+}
+
+/* ---------- orchestration ---------- */
+function fmtMs(ms){ return ms>=1000 ? (ms/1000).toFixed(2)+" s" : Math.round(ms)+" ms"; }
+function populateModels(ids){
+  const sel = $("#model");
+  const have = new Set(ids);
+  const opts = [];
+  opts.push(`<option value="${TARGET}">${TARGET}${have.has(TARGET)?" ✓":" (target — test)"}</option>`);
+  ids.filter(id=>id!==TARGET).forEach(id=> opts.push(`<option value="${id}">${id} ✓</option>`));
+  sel.innerHTML = opts.join("");
+}
+function bestModel(ids){
+  if(ids.includes(TARGET)) return TARGET;
+  for(const f of FALLBACKS) if(ids.includes(f)) return f;
+  return ids[0] || "gpt-oss-120b";
+}
+
+let lastModels = [];
+async function doKey(){
+  const key = currentKey();
+  if(!key){ verdict("bad","<b>No key.</b> Paste one in section 1 first."); setStep("key","bad","No key provided."); return null; }
+  setStep("key","run","checking…");
+  const r = await listModels(key);
+  if(r.status===0){ setStep("key","bad",decodeErr(0)); verdict("bad","<b>Network error.</b> "+decodeErr(0)); return null; }
+  if(!r.ok){ setStep("key","bad",decodeErr(r.status, r.body)); verdict("bad","<b>Key check failed.</b> "+decodeErr(r.status,r.body)); return null; }
+  lastModels = r.ids;
+  populateModels(r.ids);
+  setStep("key","ok",`Valid key. Models on this account: ${r.ids.map(x=>`<code>${x}</code>`).join(" ")||"none"} <span class="faint">(${fmtMs(r.rt)})</span>`);
+  return r.ids;
+}
+async function doGemma(ids){
+  const key = currentKey(); if(!key) return;
+  setStep("gemma","run","testing gemma-4-31b…");
+  if(ids && ids.includes(TARGET)){
+    setStep("gemma","ok",`<b>You have access.</b> <code>${TARGET}</code> is on your account.`);
+    return {access:true};
+  }
+  // not in list — get the authoritative live answer (≈0 tokens; 404 returns no completion)
+  const r = await chatOnce(key, TARGET, "ping", 1);
+  if(r.ok){ setStep("gemma","ok",`<b>You have access.</b> <code>${TARGET}</code> responded.`); return {access:true}; }
+  if(r.status===404){
+    setStep("gemma","warn",`Not on your account yet — <code>404 model_not_found</code>. It’s in preview/“coming soon”. Everything else here still works.`);
+    return {access:false, reason:"preview"};
+  }
+  setStep("gemma","bad", decodeErr(r.status, r.body));
+  return {access:false, reason:"error"};
+}
+async function doInfer(ids){
+  const key = currentKey(); if(!key) return;
+  const model = bestModel(ids||lastModels);
+  if([...$("#model").options].some(o=>o.value===model)) $("#model").value = model;
+  setStep("infer","run",`running on <code>${model}</code>…`);
+  const res = await runPrompt(model, $("#prompt").value || "Say hello.");
+  if(res && res.ok) setStep("infer","ok",`<code>${model}</code> answered at <b>${res.tps||"—"}</b> tok/s (server). Real inference works.`);
+  else setStep("infer","bad", res ? decodeErr(res.status, res.body) : "failed");
+}
+
+async function runFull(){
+  setBusy(true);
+  $("#verdict").className="verdict";
+  ["key","gemma","infer"].forEach(s=>setStep(s,null,undefined));
+  try{
+    const ids = await doKey();
+    if(!ids){ setBusy(false); return; }
+    const g = await doGemma(ids);
+    await doInfer(ids);
+    if(g && g.access) verdict("good", `✅ <b>Key works AND you have <code>gemma-4-31b</code>.</b> You're cleared to build on Gemma 4.`);
+    else if(g && g.reason==="preview") verdict("partial", `🟡 <b>Key works. <code>gemma-4-31b</code> isn't on your account yet</b> (preview / coming soon). Build now on <code>${bestModel(ids)}</code> and flip the model string to <code>gemma-4-31b</code> the day it lands.`);
+    else verdict("partial", `🟡 <b>Key works</b>, but <code>gemma-4-31b</code> returned an unexpected error (see step 2).`);
+  }catch(e){ verdict("bad","<b>Unexpected error.</b> "+String(e)); }
+  setBusy(false);
+}
+
+/* ---------- run-a-prompt (section 3) ---------- */
+function showMetrics(o){
+  $("#metrics").style.display="grid";
+  $("#m_tps").textContent = o.tps!=null ? o.tps : "—";
+  $("#m_rt").textContent  = o.rt!=null ? fmtMs(o.rt) : "—";
+  $("#m_ttft").textContent= o.ttft!=null ? fmtMs(o.ttft) : "—";
+  $("#m_tok").textContent = o.tok!=null ? o.tok : "—";
+  $("#m_status").textContent = o.status!=null ? o.status : "—";
+}
+async function runPrompt(model, prompt){
+  const key = currentKey();
+  if(!key){ verdict("bad","<b>No key.</b> Paste one in section 1."); return null; }
+  const out = $("#out"); out.innerHTML=""; $("#raw").textContent="—";
+  let contentBuf="", reasonBuf="";
+  const render = ()=>{
+    out.innerHTML = (reasonBuf?`<span class="reason">${escapeHtml(reasonBuf)}</span>\n\n`:"") + escapeHtml(contentBuf) + '<span class="cursor"></span>';
+  };
+  if($("#stream").checked){
+    try{
+      const r = await chatStream(key, model, prompt, 400,
+        t=>{contentBuf+=t; render();},
+        t=>{reasonBuf+=t; render();});
+      if(!r.ok){ out.innerHTML = `<span style="color:var(--bad)">${decodeErr(r.status,r.body)}</span>`; showMetrics({status:r.status}); return {ok:false,status:r.status,body:r.body}; }
+      out.innerHTML = (reasonBuf?`<span class="reason">${escapeHtml(reasonBuf)}</span>\n\n`:"") + escapeHtml(contentBuf || "(model returned only reasoning tokens — raise max_tokens to get an answer)");
+      const tok = r.usage && r.usage.completion_tokens;
+      const tps = (r.time_info && tok) ? Math.round(tok / r.time_info.completion_time) : (tok ? Math.round(tok/(r.rt/1000)) : null);
+      showMetrics({tps, rt:r.rt, ttft:r.ttft, tok, status:r.status});
+      $("#raw").textContent = JSON.stringify({usage:r.usage, time_info:r.time_info, round_trip_ms:Math.round(r.rt)}, null, 2);
+      return {ok:true, status:r.status, tps};
+    }catch(e){ out.innerHTML = `<span style="color:var(--bad)">${decodeErr(0)} (${escapeHtml(String(e))})</span>`; return {ok:false,status:0}; }
+  } else {
+    const r = await chatOnce(key, model, prompt, 400);
+    if(!r.ok){ out.innerHTML = `<span style="color:var(--bad)">${decodeErr(r.status,r.body)}</span>`; showMetrics({status:r.status}); return {ok:false,status:r.status,body:r.body}; }
+    const ch = r.body.choices && r.body.choices[0] && r.body.choices[0].message || {};
+    out.innerHTML = (ch.reasoning?`<span class="reason">${escapeHtml(ch.reasoning)}</span>\n\n`:"") + escapeHtml(ch.content || "(only reasoning returned — raise max_tokens)");
+    const tok = r.body.usage && r.body.usage.completion_tokens;
+    const ti = r.body.time_info;
+    const tps = (ti && tok) ? Math.round(tok/ti.completion_time) : (tok?Math.round(tok/(r.rt/1000)):null);
+    showMetrics({tps, rt:r.rt, ttft: ti?Math.round((ti.queue_time+ti.prompt_time)*1000):null, tok, status:r.status});
+    $("#raw").textContent = JSON.stringify(r.body, null, 2);
+    return {ok:true, status:r.status, tps};
+  }
+}
+function escapeHtml(s){ return (s||"").replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+/* ---------- wire buttons ---------- */
+$("#run").addEventListener("click", runFull);
+$("#runKey").addEventListener("click", async ()=>{ setBusy(true); setStep("key",null); await doKey(); setBusy(false); });
+$("#runGemma").addEventListener("click", async ()=>{ setBusy(true); setStep("gemma",null); const ids=lastModels.length?lastModels:await doKey(); await doGemma(ids); setBusy(false); });
+$("#send").addEventListener("click", async ()=>{ setBusy(true); await runPrompt($("#model").value, $("#prompt").value); setBusy(false); });
+$("#prompt").addEventListener("keydown", e=>{ if(e.key==="Enter"){ $("#send").click(); }});
+
+/* auto-run */
+window.addEventListener("load", ()=>{
+  if($("#autorun").checked && currentKey()) runFull();
+});
+
+/* ===================== EXAMPLES DATA ===================== */
+const EXAMPLES = [
+{g:"Python", lang:"python", name:"Cerebras Cloud SDK (official)", install:"pip install cerebras-cloud-sdk", code:
+`import os
+from cerebras.cloud.sdk import Cerebras
+
+client = Cerebras(api_key=os.environ["CEREBRAS_API_KEY"])
+
+resp = client.chat.completions.create(
+    model="gemma-4-31b",
+    messages=[{"role": "user", "content": "Say hi in 3 words."}],
+)
+print(resp.choices[0].message.content)`},
+{g:"Python", lang:"python", name:"OpenAI SDK (compatible endpoint)", install:"pip install openai", code:
+`import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["CEREBRAS_API_KEY"],
+    base_url="https://api.cerebras.ai/v1",
+)
+resp = client.chat.completions.create(
+    model="gemma-4-31b",
+    messages=[{"role": "user", "content": "Say hi in 3 words."}],
+)
+print(resp.choices[0].message.content)`},
+{g:"Python", lang:"python", name:"LangChain", install:"pip install langchain-cerebras", code:
+`import os
+from langchain_cerebras import ChatCerebras
+
+llm = ChatCerebras(
+    model="gemma-4-31b",
+    api_key=os.environ["CEREBRAS_API_KEY"],
+)
+print(llm.invoke("Say hi in 3 words.").content)`},
+{g:"Python", lang:"python", name:"LlamaIndex", install:"pip install llama-index-llms-cerebras", code:
+`import os
+from llama_index.llms.cerebras import Cerebras
+
+llm = Cerebras(
+    model="gemma-4-31b",
+    api_key=os.environ["CEREBRAS_API_KEY"],
+)
+print(llm.complete("Say hi in 3 words."))`},
+{g:"Python", lang:"python", name:"CrewAI (via LiteLLM router)", install:"pip install crewai", code:
+`import os
+from crewai import LLM
+
+# key read from CEREBRAS_API_KEY; model MUST be prefixed cerebras/
+llm = LLM(model="cerebras/gemma-4-31b")
+print(llm.call("Say hi in 3 words."))`},
+{g:"Python", lang:"python", name:"Pydantic AI", install:'pip install "pydantic-ai-slim[cerebras]"', code:
+`import os
+from pydantic_ai import Agent
+from pydantic_ai.models.cerebras import CerebrasModel
+from pydantic_ai.providers.cerebras import CerebrasProvider
+
+model = CerebrasModel(
+    "gemma-4-31b",
+    provider=CerebrasProvider(api_key=os.environ["CEREBRAS_API_KEY"]),
+)
+agent = Agent(model)
+print(agent.run_sync("Say hi in 3 words.").output)`},
+{g:"Python", lang:"python", name:"Agno (Phidata successor)", install:"pip install agno cerebras-cloud-sdk", code:
+`import os
+from agno.agent import Agent
+from agno.models.cerebras import Cerebras
+
+agent = Agent(
+    model=Cerebras(id="gemma-4-31b", api_key=os.environ["CEREBRAS_API_KEY"]),
+    markdown=True,
+)
+agent.print_response("Say hi in 3 words.")`},
+
+{g:"TypeScript", lang:"typescript", name:"Cerebras Cloud SDK (official)", install:"npm i @cerebras/cerebras_cloud_sdk", code:
+`import Cerebras from '@cerebras/cerebras_cloud_sdk';
+
+// auto-reads process.env.CEREBRAS_API_KEY; passed for clarity
+const client = new Cerebras({ apiKey: process.env.CEREBRAS_API_KEY });
+
+const res = await client.chat.completions.create({
+  model: 'gemma-4-31b',
+  messages: [{ role: 'user', content: 'Hello from Cerebras' }],
+});
+console.log(res.choices[0].message.content);`},
+{g:"TypeScript", lang:"typescript", name:"Vercel AI SDK", install:"npm i ai @ai-sdk/cerebras", code:
+`import { createCerebras } from '@ai-sdk/cerebras';
+import { generateText } from 'ai';
+
+const cerebras = createCerebras({ apiKey: process.env.CEREBRAS_API_KEY ?? '' });
+
+const { text } = await generateText({
+  model: cerebras('gemma-4-31b'),
+  prompt: 'Hello from Cerebras',
+});
+console.log(text);`},
+{g:"TypeScript", lang:"typescript", name:"OpenAI JS SDK (baseURL override)", install:"npm i openai", code:
+`import OpenAI from 'openai';
+
+const client = new OpenAI({
+  apiKey: process.env.CEREBRAS_API_KEY,
+  baseURL: 'https://api.cerebras.ai/v1',
+});
+
+const res = await client.chat.completions.create({
+  model: 'gemma-4-31b',
+  messages: [{ role: 'user', content: 'Hello from Cerebras' }],
+});
+console.log(res.choices[0].message.content);`},
+{g:"TypeScript", lang:"typescript", name:"LangChain.js", install:"npm i @langchain/cerebras @langchain/core", code:
+`import { ChatCerebras } from '@langchain/cerebras';
+
+const model = new ChatCerebras({
+  apiKey: process.env.CEREBRAS_API_KEY, // default; can be omitted
+  model: 'gemma-4-31b',
+});
+
+const res = await model.invoke('Hello from Cerebras');
+console.log(res.content);`},
+{g:"TypeScript", lang:"typescript", name:"Mastra (agent framework)", install:"npm i @mastra/core", code:
+`import { Agent } from '@mastra/core/agent';
+
+const agent = new Agent({
+  name: 'cerebras-agent',
+  instructions: 'You are a helpful assistant.',
+  model: 'cerebras/gemma-4-31b', // model-router string, auto-reads CEREBRAS_API_KEY
+});
+
+const res = await agent.generate('Hello from Cerebras');
+console.log(res.text);`},
+
+{g:"Other", lang:"bash", name:"cURL (the one-liner)", install:"export CEREBRAS_API_KEY=csk-…", code:
+`curl https://api.cerebras.ai/v1/chat/completions \\
+  -H "Authorization: Bearer $CEREBRAS_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "gemma-4-31b",
+    "messages": [{"role": "user", "content": "Hello from Cerebras"}]
+  }'`},
+{g:"Other", lang:"go", name:"Go — sashabaranov/go-openai", install:"go get github.com/sashabaranov/go-openai", code:
+`package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	openai "github.com/sashabaranov/go-openai"
+)
+
+func main() {
+	config := openai.DefaultConfig(os.Getenv("CEREBRAS_API_KEY"))
+	config.BaseURL = "https://api.cerebras.ai/v1" // point at Cerebras
+	client := openai.NewClientWithConfig(config)
+
+	resp, err := client.CreateChatCompletion(context.Background(), openai.ChatCompletionRequest{
+		Model: "gemma-4-31b",
+		Messages: []openai.ChatCompletionMessage{
+			{Role: openai.ChatMessageRoleUser, Content: "Hello from Cerebras"},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(resp.Choices[0].Message.Content)
+}`},
+{g:"Other", lang:"rust", name:"Rust — async-openai", install:"cargo add async-openai tokio --features tokio/full", code:
+`use async_openai::{
+    config::OpenAIConfig,
+    types::{ChatCompletionRequestUserMessageArgs, CreateChatCompletionRequestArgs},
+    Client,
+};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = OpenAIConfig::new()
+        .with_api_base("https://api.cerebras.ai/v1")        // point at Cerebras
+        .with_api_key(std::env::var("CEREBRAS_API_KEY")?);
+    let client = Client::with_config(config);
+
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("gemma-4-31b")
+        .messages([ChatCompletionRequestUserMessageArgs::default()
+            .content("Hello from Cerebras")
+            .build()?
+            .into()])
+        .build()?;
+
+    let response = client.chat().create(request).await?;
+    println!("{}", response.choices[0].message.content.clone().unwrap_or_default());
+    Ok(())
+}`},
+{g:"Other", lang:"ruby", name:"Ruby — ruby-openai", install:'gem install ruby-openai', code:
+`require "openai"
+
+client = OpenAI::Client.new(
+  access_token: ENV.fetch("CEREBRAS_API_KEY"),
+  uri_base: "https://api.cerebras.ai/v1" # point at Cerebras
+)
+
+response = client.chat(parameters: {
+  model: "gemma-4-31b",
+  messages: [{ role: "user", content: "Hello from Cerebras" }]
+})
+
+puts response.dig("choices", 0, "message", "content")`},
+{g:"Other", lang:"php", name:"PHP — openai-php/client", install:"composer require openai-php/client", code:
+`<?php
+require 'vendor/autoload.php';
+
+$client = OpenAI::factory()
+    ->withApiKey(getenv('CEREBRAS_API_KEY'))
+    ->withBaseUri('api.cerebras.ai/v1') // point at Cerebras (no scheme)
+    ->make();
+
+$result = $client->chat()->create([
+    'model' => 'gemma-4-31b',
+    'messages' => [
+        ['role' => 'user', 'content' => 'Hello from Cerebras'],
+    ],
+]);
+
+echo $result->choices[0]->message->content;`},
+];
+
+/* render examples */
+(function renderExamples(){
+  const groups = ["Python","TypeScript","Other"];
+  const tabs = $("#exTabs"); const list = $("#exList");
+  let active = "Python";
+  function draw(){
+    tabs.innerHTML = groups.map(g=>`<div class="tab ${g===active?"active":""}" data-g="${g}">${g}</div>`).join("");
+    tabs.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{active=t.dataset.g; draw();});
+    list.innerHTML = EXAMPLES.filter(e=>e.g===active).map((e,i)=>`
+      <div class="ex">
+        <div class="head">
+          <span class="name">${e.name}</span>
+          <span style="display:flex;gap:10px;align-items:center">
+            <span class="lang">${e.lang}</span>
+            <button class="copy" data-code="${active}-${i}">copy</button>
+          </span>
+        </div>
+        <div class="install"><span class="pfx">$</span><span>${escapeHtml(e.install)}</span></div>
+        <pre data-code-body="${active}-${i}"></pre>
+      </div>`).join("");
+    EXAMPLES.filter(e=>e.g===active).forEach((e,i)=>{
+      list.querySelector(`[data-code-body="${active}-${i}"]`).textContent = e.code;
+    });
+    list.querySelectorAll(".copy").forEach(btn=>btn.onclick=()=>{
+      const e = EXAMPLES.filter(x=>x.g===active)[ +btn.dataset.code.split("-").pop() ];
+      navigator.clipboard.writeText(e.code).then(()=>{btn.textContent="copied ✓";btn.classList.add("done");setTimeout(()=>{btn.textContent="copy";btn.classList.remove("done");},1400);});
+    });
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Install all, or just the line for the example you want to run.
+cerebras-cloud-sdk
+openai
+langchain-cerebras
+llama-index-llms-cerebras
+crewai
+pydantic-ai-slim[cerebras]
+agno

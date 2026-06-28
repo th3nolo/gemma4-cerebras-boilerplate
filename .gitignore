@@ -1,0 +1,22 @@
+# Secrets — never commit a real key
+config.js
+.env
+.env.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Node (for examples/typescript)
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+
+# OS / editor
+.DS_Store
+*.log
+
+# Scraped docs — distilled into AGENTS.md instead; don't commit raw scrapes
+.firecrawl/
